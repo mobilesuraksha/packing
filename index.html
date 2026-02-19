@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>R.K. Sweets - Ultimate Cloud System Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; }
+        .led-mode { background-color: #0f172a; color: #f8fafc; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .led-card { background: linear-gradient(145deg, #1e293b, #0f172a); border: 1px solid #334155; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5); }
+        .blink { animation: blinker 1.5s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0.2; } }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .led-mode ::-webkit-scrollbar-track { background: #1e293b; }
+        .led-mode ::-webkit-scrollbar-thumb { background: #475569; }
+        #loader { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 50; justify-content: center; align-items: center; color: white; font-size: 1.5rem; font-weight: bold; flex-direction: column; }
+        
+        /* PERFECT PRINT STYLES */
+        @media print {
+            body { background-color: white !important; margin: 0; padding: 0; }
+            .no-print, #loginView, #adminView, #productionView, #reportsView, #ledView, #settingsModal { display: none !important; }
+            #printSection { display: block !important; position: static; width: 100%; color: black; font-family: sans-serif; }
+            .print-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 15px; }
+            .print-table th, .print-table td { border: 1px solid #000; padding: 8px; text-align: left; vertical-align: top; }
+            .print-table th { background-color: #e5e7eb !important; -webkit-print-color-adjust: exact; }
+            h1, h2, h3, p { margin: 0 0 5px 0; }
+        }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="text-slate-800 transition-colors duration-300">
+
+    <div id="loader">
+        <span>Syncing with Cloud... ☁️</span>
+        <span id="loaderMsg" class="text-sm text-yellow-400 mt-2 font-normal"></span>
+    </div>
+
+    <div id="printSection" class="hidden"></div>
+
+    <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
+        <div class="glass-panel p-8 rounded-3xl shadow-2xl w-full max-w-md border border-slate-200 text-center relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-orange-500"></div>
+            <h1 class="text-5xl font-extrabold text-orange-600 mb-2 mt-4 tracking-tighter">R.K. SWEETS</h1>
+            <p class="text-slate-500 font-bold tracking-widest mb-6 text-sm">ULTIMATE SECURE SYSTEM ⚡</p>
+            
+            <div class="space-y-3">
+                <button onclick="attemptLogin('admin', 'admin')" class="w-full bg-slate-900 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-slate-800 transition transform hover:-translate-y-1">🛒 ADMIN PANEL</button>
+                <button onclick="attemptLogin('admin', 'production')" class="w-full bg-blue-600 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-blue-700 transition transform hover:-translate-y-1">👨‍🍳 PRODUCTION DASHBOARD</button>
+                <button onclick="attemptLogin('admin', 'reports')" class="w-full bg-purple-600 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-purple-700 transition transform hover:-translate-y-1">📊 REPORTS & ACCOUNTS</button>
+                
+                <div class="pt-4 border-t border-slate-200 mt-4"></div>
+                <button onclick="attemptLogin('bhaji', 'led')" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-emerald-700 transition transform hover:-translate-y-1">📺 BHAJI DISPLAY</button>
+                <button onclick="attemptLogin('sweets', 'led')" class="w-full bg-orange-500 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-orange-600 transition transform hover:-translate-y-1">📺 SWEETS DISPLAY</button>
+                <button onclick="attemptLogin('snacks', 'led')" class="w-full bg-amber-500 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-amber-600 transition transform hover:-translate-y-1">📺 SNACKS DISPLAY</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="settingsModal" class="hidden fixed inset-0 bg-black/80 z-50 flex justify-center items-center p-4">
+        <div class="bg-white p-6 rounded-2xl w-full max-w-sm shadow-2xl">
+            <h3 class="text-2xl font-black text-slate-800 mb-1">🔐 System Passwords</h3>
+            <p class="text-xs text-slate-500 mb-5">Update login credentials for all panels.</p>
+            
+            <div class="space-y-4">
+                <div><label class="text-[11px] font-bold text-slate-500 uppercase">Master Admin Password</label><input type="text" id="passAdmin" class="w-full border-2 border-slate-300 p-2.5 rounded-lg focus:border-indigo-500 font-bold outline-none"></div>
+                <div><label class="text-[11px] font-bold text-slate-500 uppercase">Bhaji Display Password</label><input type="text" id="passBhaji" class="w-full border-2 border-slate-300 p-2.5 rounded-lg focus:border-emerald-500 font-bold outline-none"></div>
+                <div><label class="text-[11px] font-bold text-slate-500 uppercase">Sweets Display Password</label><input type="text" id="passSweets" class="w-full border-2 border-slate-300 p-2.5 rounded-lg focus:border-orange-500 font-bold outline-none"></div>
+                <div><label class="text-[11px] font-bold text-slate-500 uppercase">Snacks Display Password</label><input type="text" id="passSnacks" class="w-full border-2 border-slate-300 p-2.5 rounded-lg focus:border-amber-500 font-bold outline-none"></div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeSettingsModal()" class="flex-1 bg-slate-200 text-slate-700 font-bold py-3 rounded-xl hover:bg-slate-300 transition">Cancel</button>
+                <button onclick="savePasswords()" class="flex-1 bg-indigo-600 text-white font-black py-3 rounded-xl hover:bg-indigo-700 shadow-lg transition">💾 Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminView" class="hidden min-h-screen p-4 md:p-6 lg:p-8">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div>
+                <h2 class="text-3xl font-black text-slate-800 tracking-tight">Admin Dashboard</h2>
+                <p class="text-slate-500 text-sm font-medium">Manage Orders, Boxes & Accounts</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-3 flex-wrap justify-center">
+                <button onclick="openSettingsModal()" class="bg-amber-100 text-amber-700 border border-amber-200 px-4 py-2 rounded-lg font-bold hover:bg-amber-200 transition shadow-sm">🔐 Passwords</button>
+                <button onclick="openView('reports')" class="bg-purple-100 text-purple-700 border border-purple-200 px-4 py-2 rounded-lg font-bold hover:bg-purple-200 transition shadow-sm">📊 Reports</button>
+                <button onclick="openView('production')" class="bg-blue-600 text-white px-4 py-2 rounded-lg font-bold shadow-md hover:bg-blue-700 transition">👨‍🍳 Production</button>
+                <button onclick="triggerImport()" class="bg-slate-800 text-white px-4 py-2 rounded-lg font-bold shadow-md hover:bg-slate-700 transition">📤 Import</button>
+                <input type="file" id="importFile" class="hidden" accept=".json" onchange="importData(event)">
+                <button onclick="secureExport()" class="bg-slate-100 text-slate-700 border border-slate-300 px-4 py-2 rounded-lg font-bold hover:bg-slate-200 transition shadow-sm">📥 Export</button>
+                <button onclick="deleteAllOrders()" class="bg-red-800 text-white px-4 py-2 rounded-lg font-bold shadow-md hover:bg-red-900 transition">🗑️ Del All</button>
+                <button onclick="logout()" class="bg-red-500 text-white px-4 py-2 rounded-lg font-bold shadow-md hover:bg-red-600 transition">Log Out</button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <div class="xl:col-span-5 bg-white p-6 rounded-3xl shadow-lg border-t-8 border-orange-500">
+                <h3 id="formTitle" class="text-xl font-bold mb-5 flex items-center gap-2"><span class="text-2xl">📝</span> New Order Entry</h3>
+                <input type="hidden" id="editDocId">
+                <input type="hidden" id="editBoxImageBase64">
+                
+                <div class="space-y-4">
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200">
+                        <label class="text-[11px] font-bold text-slate-500 uppercase mb-2 block">1. ORDER & CUSTOMER INFO</label>
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div><label class="text-[10px] font-bold text-indigo-600">DELIVERY DATE</label><input type="date" id="orderDate" class="w-full border-2 border-indigo-300 p-2.5 rounded-lg focus:border-indigo-500 outline-none bg-white font-bold text-slate-700"></div>
+                            <div><label class="text-[10px] font-bold text-indigo-600">DELIVERY TIME</label><input type="time" id="orderTime" class="w-full border-2 border-indigo-300 p-2.5 rounded-lg focus:border-indigo-500 outline-none bg-white font-bold text-slate-700"></div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
+                            <input type="text" id="orderNo" placeholder="Bill No.*" class="w-full border-2 border-slate-300 p-3 rounded-lg focus:border-indigo-500 font-black text-lg text-indigo-800 outline-none bg-white">
+                            <input type="text" id="custName" placeholder="Customer Name*" class="w-full border border-slate-300 p-3 rounded-lg focus:border-orange-500 font-bold text-lg outline-none bg-white">
+                            <input type="number" id="manualTotalBoxes" placeholder="TOTAL BOXES*" class="w-full border-2 border-rose-400 p-3 rounded-lg focus:border-rose-500 font-black text-lg text-rose-800 outline-none bg-white">
+                        </div>
+                        <input type="text" id="orderRemark" placeholder="General Order Remarks (Optional)" class="w-full border border-slate-300 p-2.5 rounded-lg text-sm outline-none focus:border-orange-500 bg-white">
+                    </div>
+                    
+                    <div class="border-2 border-indigo-400 p-4 rounded-xl bg-indigo-50 shadow-inner relative">
+                        <h4 class="font-black text-indigo-800 mb-3 text-sm uppercase">📦 2. CREATE A BOX</h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+                            <div><label class="text-[10px] font-bold text-slate-500">BOX NAME *</label><input type="text" id="boxName" placeholder="e.g. Shaadi Bhaji Box" class="w-full border border-slate-300 p-2.5 rounded text-sm font-bold focus:border-indigo-500 outline-none"></div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div><label class="text-[10px] font-bold text-slate-500">BOX QTY *</label><input type="number" id="boxQty" placeholder="e.g. 560" class="w-full border border-slate-300 p-2.5 rounded text-sm font-bold focus:border-indigo-500 outline-none"></div>
+                                <div><label class="text-[10px] font-bold text-slate-500">BOX RATE (₹)</label><input type="number" id="boxRate" placeholder="0" class="w-full border border-slate-300 p-2.5 rounded text-sm font-bold focus:border-indigo-500 outline-none"></div>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                            <div><label class="text-[10px] font-bold text-indigo-600 block mb-1">BOX PHOTO 📸</label><input type="file" id="boxImage" accept="image/*" class="w-full text-xs text-slate-500 bg-white border border-slate-300 rounded p-1 cursor-pointer"></div>
+                            <div><label class="text-[10px] font-bold text-indigo-600">SEND BOX TO SCREEN *</label>
+                                <select id="boxScreen" class="w-full border border-indigo-300 p-2 rounded bg-white text-sm font-bold text-indigo-900 outline-none">
+                                    <option value="Bhaji">📺 Bhaji Display</option>
+                                    <option value="Sweets">📺 Sweets Display</option>
+                                    <option value="Snacks">📺 Snacks Display</option>
+                                    <option value="Counter">🚫 Counter Only</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="bg-white border border-slate-300 p-3 rounded-lg mb-3 shadow-sm">
+                            <h5 class="text-[11px] font-black text-slate-700 uppercase mb-2 border-b pb-1">➕ Add Sweets inside this Box</h5>
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+                                <input type="text" id="subItemName" placeholder="Item Name (e.g. Kaju)" class="w-full border p-2 rounded text-xs outline-none focus:border-orange-500 font-bold">
+                                <input type="text" id="subItemQty" placeholder="Qty (e.g. 500g)" class="w-full border p-2 rounded text-xs outline-none focus:border-orange-500">
+                                <input type="number" id="subItemRate" placeholder="Rate (₹)" class="w-full border p-2 rounded text-xs outline-none focus:border-orange-500 text-indigo-700 font-bold">
+                                <input type="text" id="subItemDept" placeholder="Dept (e.g. Mawa)" class="w-full border p-2 rounded text-xs outline-none focus:border-orange-500">
+                            </div>
+                            <div class="flex gap-2 mb-2">
+                                <input type="text" id="subItemRemark" placeholder="Item Remark (Optional)" class="w-full border p-2 rounded text-xs outline-none focus:border-orange-500">
+                                <button onclick="addSubItemToBox()" class="bg-orange-500 text-white font-bold px-4 py-2 rounded text-xs whitespace-nowrap hover:bg-orange-600 shadow-md">+ Add Item</button>
+                            </div>
+                            <ul id="currentBoxItemsList" class="space-y-1 mt-2"></ul>
+                        </div>
+                        <button onclick="saveBoxToTemp()" id="saveBoxBtn" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-black text-sm hover:bg-indigo-700 transition shadow-lg uppercase tracking-wider">✅ Save This Complete Box</button>
+                    </div>
+
+                    <div id="tempBoxesList" class="space-y-3 mt-4"></div>
+                    
+                    <div class="bg-green-50 p-4 rounded-xl border border-green-200 mt-4">
+                        <label class="text-[11px] font-bold text-green-700 uppercase mb-2 block">3. BILLING & ACCOUNTS 💰</label>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            <select id="paymentStatus" class="w-full border border-green-300 p-2.5 rounded-lg bg-white font-bold text-slate-700 outline-none">
+                                <option value="Advance">Advance Paid</option>
+                                <option value="Full Pay">Full Pay</option>
+                                <option value="Pending">Payment Pending</option>
+                            </select>
+                            <select id="paymentMode" class="w-full border border-green-300 p-2.5 rounded-lg bg-white font-bold text-slate-700 outline-none">
+                                <option value="Cash">Cash</option><option value="UPI">UPI</option><option value="Card">Card</option><option value="Bank">Bank</option>
+                            </select>
+                            <input type="number" id="advanceAmt" placeholder="Advance (₹)" oninput="calculateBalance()" class="w-full border-2 border-green-400 p-2.5 rounded-lg font-black text-green-800 outline-none bg-white">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 text-white p-4 rounded-xl shadow-lg flex justify-between items-center mt-4">
+                        <div class="text-sm font-medium text-slate-300 space-y-1">
+                            <div>Total Bill: <span id="calcTotal" class="font-bold text-white text-lg">₹0</span></div>
+                            <div>Advance: <span id="calcAdv" class="font-bold text-green-400">₹0</span></div>
+                        </div>
+                        <div class="text-right"><div class="text-[11px] uppercase text-slate-400 font-bold tracking-widest">Balance Due</div><div id="calcBal" class="text-3xl font-black text-red-400 drop-shadow-md">₹0</div></div>
+                    </div>
+
+                    <div class="flex gap-2 mt-4">
+                        <button onclick="resetForm()" class="bg-slate-200 text-slate-700 font-bold py-4 px-4 rounded-xl shadow-lg hover:bg-slate-300 transition">CLEAR</button>
+                        <button onclick="submitOrder()" id="submitBtn" class="flex-1 bg-green-600 hover:bg-green-500 text-white font-black py-4 rounded-xl text-lg shadow-xl transition uppercase tracking-wide">💾 Save Full Order</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="xl:col-span-7 bg-white p-6 rounded-3xl shadow-lg border border-slate-100">
+                <h3 class="text-xl font-bold mb-5 flex items-center gap-2">📋 Live Admin Orders</h3>
+                <div class="overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="w-full text-left border-collapse whitespace-nowrap min-w-max">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 uppercase text-xs tracking-wider border-b border-slate-200">
+                                <th class="p-4 font-bold">Target Date / Bill No</th>
+                                <th class="p-4 font-bold">Customer Info</th>
+                                <th class="p-4 font-bold">Boxes Created</th>
+                                <th class="p-4 font-bold text-right">Accounts</th>
+                                <th class="p-4 font-bold">Status & Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminOrderTable" class="text-sm divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="reportsView" class="hidden min-h-screen p-4 md:p-6 lg:p-8 bg-slate-50">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 no-print">
+            <div>
+                <h2 class="text-3xl font-black text-purple-800 tracking-tight flex items-center gap-2">📊 Reports & Accounts</h2>
+                <p class="text-slate-500 text-sm font-medium">Filter, Analyze, and Print Business Records</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-3">
+                <button onclick="printReportsPage()" class="bg-slate-800 text-white px-5 py-2 rounded-lg font-bold shadow-md hover:bg-slate-700 transition">🖨️ Print Report</button>
+                <button onclick="openView('admin')" class="bg-slate-200 text-slate-800 px-5 py-2 rounded-lg font-bold shadow-md hover:bg-slate-300 transition">Back to Admin</button>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 mb-6 no-print">
+            <h4 class="font-bold text-slate-700 mb-3 uppercase text-xs">Filter Records</h4>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                <div><label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">From Target Date</label><input type="date" id="repFromDate" onchange="renderReportsView()" class="w-full border border-slate-300 p-2.5 rounded-lg outline-none focus:border-purple-500 font-bold text-slate-700"></div>
+                <div><label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">To Target Date</label><input type="date" id="repToDate" onchange="renderReportsView()" class="w-full border border-slate-300 p-2.5 rounded-lg outline-none focus:border-purple-500 font-bold text-slate-700"></div>
+                <div><label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Search Name / Bill No.</label><input type="text" id="repSearch" oninput="renderReportsView()" placeholder="Type to search..." class="w-full border border-slate-300 p-2.5 rounded-lg focus:border-purple-500 outline-none"></div>
+                <div><label class="text-[10px] font-bold text-slate-500 uppercase mb-1 block">Order Status</label><select id="repStatus" onchange="renderReportsView()" class="w-full border border-slate-300 p-2.5 rounded-lg outline-none focus:border-purple-500 font-bold text-slate-700"><option value="All">All Statuses</option><option value="Pending">Pending</option><option value="Packed">Packed</option><option value="Dispatched">Dispatched</option></select></div>
+            </div>
+            <div class="mt-3 text-right"><button onclick="clearReportFilters()" class="text-xs font-bold text-red-500 hover:text-red-700 underline">Clear Filters</button></div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 no-print">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-blue-500"><p class="text-xs text-slate-500 font-bold uppercase mb-1">Total Orders</p><h3 id="repTotalOrders" class="text-3xl font-black text-slate-800">0</h3></div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-emerald-500"><p class="text-xs text-slate-500 font-bold uppercase mb-1">Total Sales (Bill)</p><h3 id="repTotalSales" class="text-3xl font-black text-emerald-600">₹0</h3></div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-green-500"><p class="text-xs text-slate-500 font-bold uppercase mb-1">Total Received (Adv)</p><h3 id="repTotalAdv" class="text-3xl font-black text-green-600">₹0</h3></div>
+            <div class="bg-white p-5 rounded-2xl shadow-sm border-l-4 border-red-500"><p class="text-xs text-slate-500 font-bold uppercase mb-1">Total Balance Due</p><h3 id="repTotalBal" class="text-3xl font-black text-red-500">₹0</h3></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-x-auto no-print">
+            <table class="w-full text-left border-collapse min-w-max">
+                <thead>
+                    <tr class="bg-slate-800 text-white uppercase text-xs tracking-wider">
+                        <th class="p-4 font-bold border-r border-slate-700">Target Date</th>
+                        <th class="p-4 font-bold border-r border-slate-700">Bill No.</th>
+                        <th class="p-4 font-bold border-r border-slate-700">Customer Details</th>
+                        <th class="p-4 font-bold border-r border-slate-700 w-1/3">Order Details (Boxes & Items)</th>
+                        <th class="p-4 font-bold border-r border-slate-700 text-center">Total Boxes</th>
+                        <th class="p-4 font-bold border-r border-slate-700 text-right">Total Bill</th>
+                        <th class="p-4 font-bold border-r border-slate-700 text-right">Received</th>
+                        <th class="p-4 font-bold border-r border-slate-700 text-right">Balance</th>
+                        <th class="p-4 font-bold">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="reportsTableBody" class="text-sm divide-y divide-slate-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="productionView" class="hidden min-h-screen p-4 md:p-6 lg:p-8 bg-slate-50">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 no-print">
+            <div>
+                <h2 class="text-3xl font-black text-indigo-800 tracking-tight flex items-center gap-2">👨‍🍳 Production Master File</h2>
+                <p class="text-slate-500 text-sm font-medium">Customer-wise Consolidated Orders</p>
+            </div>
+            <div class="mt-4 md:mt-0 flex gap-3">
+                <button onclick="printProductionPage()" class="bg-slate-800 text-white px-5 py-2 rounded-lg font-bold shadow-md hover:bg-slate-700 transition">🖨️ Print List</button>
+                <button onclick="openView('admin')" class="bg-slate-200 text-slate-800 px-5 py-2 rounded-lg font-bold shadow-md hover:bg-slate-300 transition">Back to Admin</button>
+            </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 mb-6 flex flex-col md:flex-row gap-4 items-end no-print">
+            <div class="flex-1"><label class="text-[11px] font-bold text-slate-500 uppercase mb-1 block">Search Order No or Name</label><input type="text" id="prodSearch" oninput="renderProductionView()" placeholder="Type to search..." class="w-full border border-slate-300 p-2.5 rounded-lg focus:border-indigo-500 outline-none"></div>
+            <div class="w-full md:w-48"><label class="text-[11px] font-bold text-slate-500 uppercase mb-1 block">Filter Target Date</label><input type="date" id="prodDateFilter" onchange="renderProductionView()" class="w-full border border-slate-300 p-2.5 rounded-lg outline-none cursor-pointer font-bold text-slate-700"></div>
+            <div><button onclick="document.getElementById('prodSearch').value=''; document.getElementById('prodDateFilter').value=''; renderProductionView()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold p-2.5 rounded-lg transition">Clear</button></div>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-x-auto no-print">
+            <table class="w-full text-left border-collapse min-w-max">
+                <thead>
+                    <tr class="bg-indigo-600 text-white uppercase text-xs tracking-wider">
+                        <th class="p-4 font-bold border-r border-indigo-500/30">Target / Bill No.</th>
+                        <th class="p-4 font-bold border-r border-indigo-500/30">Customer Name</th>
+                        <th class="p-4 font-bold border-r border-indigo-500/30 w-1/2">Production Details (Boxes & Items)</th>
+                        <th class="p-4 font-bold border-r border-indigo-500/30 text-center">Total Boxes</th>
+                        <th class="p-4 font-bold">Order Remark</th>
+                    </tr>
+                </thead>
+                <tbody id="productionTableBody" class="text-sm divide-y divide-slate-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="ledView" class="hidden min-h-screen led-mode p-4 md:p-6">
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6 pb-4 border-b border-slate-700 gap-4">
+            <h1 id="ledTitle" class="text-4xl md:text-5xl font-black text-amber-400 tracking-widest uppercase drop-shadow-lg">DISPLAY</h1>
+            
+            <div class="flex gap-3 w-full md:w-auto items-center">
+                <div class="text-slate-400 text-sm font-bold mr-2 hidden md:block text-right leading-tight">Auto-Showing:<br><span class="text-white">Today & Tomorrow</span></div>
+                <input type="text" id="ledSearch" oninput="renderLedDisplay()" placeholder="Search Name/ID..." class="bg-slate-800 border border-slate-600 text-white px-4 py-2 rounded-lg outline-none focus:border-amber-400 shadow-inner">
+                <input type="date" id="ledDate" onchange="renderLedDisplay()" class="bg-slate-800 border border-slate-600 text-slate-300 px-4 py-2 rounded-lg outline-none focus:border-amber-400 shadow-inner">
+                <button onclick="document.getElementById('ledDate').value=''; renderLedDisplay()" class="text-xs bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded font-bold transition">Reset Date</button>
+            </div>
+
+            <div class="flex gap-4 items-center">
+                <span id="ledClock" class="text-2xl font-mono font-bold text-emerald-400 bg-slate-900 px-4 py-2 rounded-xl border border-slate-700 shadow-inner tracking-widest"></span>
+                <button onclick="logout()" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-xl font-bold shadow-lg transition">EXIT</button>
+            </div>
+        </div>
+        <div id="ledGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+    </div>
+
+    <script>
+        // 1. FIREBASE CONFIGURATION
+        const firebaseConfig = {
+            apiKey: "AIzaSyB4hPVBMLPsGCVwjg0ZlEqmR0NZzW65PK8",
+            authDomain: "sweets-packed.firebaseapp.com",
+            projectId: "sweets-packed",
+            storageBucket: "sweets-packed.firebasestorage.app",
+            messagingSenderId: "918562499015",
+            appId: "1:918562499015:web:0b661603655ab5fda051e2"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        let orders = []; let tempBoxes = []; let currentBoxItems = []; 
+        let currentView = 'login'; let currentLedCategory = ''; let isEditMode = false;
+        
+        // --- SECURE PASSWORD SYSTEM ---
+        let MASTER_PASS = "admin123";
+        let systemPasswords = { admin: 'admin123', bhaji: 'bhaji', sweets: 'sweets', snacks: 'snacks' };
+
+        // Fetch passwords dynamically from Cloud
+        db.collection("settings").doc("passwords").onSnapshot((doc) => {
+            if(doc.exists) {
+                systemPasswords = doc.data();
+                MASTER_PASS = systemPasswords.admin || "admin123"; // Keeps master sync'd
+            } else {
+                db.collection("settings").doc("passwords").set(systemPasswords);
+            }
+        });
+
+        const toggleLoader = (show, msg = '') => { 
+            document.getElementById('loader').style.display = show ? 'flex' : 'none'; 
+            document.getElementById('loaderMsg').innerText = msg;
+        };
+
+        function getDates() {
+            const todayObj = new Date(); const today = todayObj.toISOString().split('T')[0];
+            const tomorrowObj = new Date(todayObj); tomorrowObj.setDate(todayObj.getDate() + 1);
+            const tomorrow = tomorrowObj.toISOString().split('T')[0];
+            return { today, tomorrow };
+        }
+
+        // REAL-TIME LISTENER (UPDATED FIX)
+        db.collection("orders").orderBy("timestamp", "desc").onSnapshot((snapshot) => {
+            orders = snapshot.docs.map(doc => {
+                let data = doc.data();
+                data.docId = doc.id; // FIX FOR OLD ORDERS: assign document ID directly to data
+                return data;
+            });
+            if(currentView === 'admin') renderAdminOrders();
+            if(currentView === 'led') renderLedDisplay();
+            if(currentView === 'production') renderProductionView();
+            if(currentView === 'reports') renderReportsView();
+        }, (error) => {
+            console.error("Firebase Error:", error); alert("Database Error: Check Firebase Rules.");
+        });
+
+        setInterval(() => {
+            let clock = document.getElementById('ledClock');
+            if(clock) clock.innerText = new Date().toLocaleTimeString('en-US', {hour12: true});
+        }, 1000);
+
+        // --- NEW SECURE LOGIN FUNCTION ---
+        function attemptLogin(role, targetView) {
+            let pass = prompt(`Enter Password for ${role.toUpperCase()} PANEL:`);
+            if(pass === systemPasswords[role]) {
+                if(targetView === 'led') {
+                    currentLedCategory = role.charAt(0).toUpperCase() + role.slice(1);
+                    openView('led');
+                } else {
+                    openView(targetView);
+                }
+            } else { 
+                alert("❌ Incorrect Password!"); 
+            }
+        }
+
+        // --- NEW PASSWORD MANAGEMENT FUNCTIONS ---
+        function openSettingsModal() {
+            let pass = prompt("Enter Master Admin Password to view/change settings:");
+            if(pass !== systemPasswords.admin) return alert("❌ Incorrect Password!");
+            
+            document.getElementById('passAdmin').value = systemPasswords.admin || 'admin123';
+            document.getElementById('passBhaji').value = systemPasswords.bhaji || 'bhaji';
+            document.getElementById('passSweets').value = systemPasswords.sweets || 'sweets';
+            document.getElementById('passSnacks').value = systemPasswords.snacks || 'snacks';
+            document.getElementById('settingsModal').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        async function savePasswords() {
+            const newPasses = {
+                admin: document.getElementById('passAdmin').value.trim(),
+                bhaji: document.getElementById('passBhaji').value.trim(),
+                sweets: document.getElementById('passSweets').value.trim(),
+                snacks: document.getElementById('passSnacks').value.trim()
+            };
+            
+            if(!newPasses.admin) return alert("Admin password cannot be empty!");
+            
+            toggleLoader(true, "Saving Passwords securely...");
+            try {
+                await db.collection("settings").doc("passwords").set(newPasses);
+                alert("✅ System Passwords updated successfully!");
+                closeSettingsModal();
+            } catch(e) {
+                console.error(e);
+                alert("❌ Error saving passwords.");
+            }
+            toggleLoader(false);
+        }
+
+        function openView(view) {
+            document.getElementById('loginView').classList.add('hidden');
+            document.getElementById('adminView').classList.add('hidden');
+            document.getElementById('ledView').classList.add('hidden');
+            document.getElementById('productionView').classList.add('hidden');
+            document.getElementById('reportsView').classList.add('hidden');
+            document.body.classList.remove('led-mode');
+            currentView = view;
+
+            if(view === 'admin') { document.getElementById('adminView').classList.remove('hidden'); resetForm(); renderAdminOrders(); } 
+            else if(view === 'led') { document.body.classList.add('led-mode'); document.getElementById('ledView').classList.remove('hidden'); document.getElementById('ledTitle').innerText = `${currentLedCategory} DISPLAY`; document.getElementById('ledDate').value = ''; renderLedDisplay(); } 
+            else if(view === 'production') { document.getElementById('productionView').classList.remove('hidden'); document.getElementById('prodDateFilter').value = getDates().today; renderProductionView(); } 
+            else if(view === 'reports') { document.getElementById('reportsView').classList.remove('hidden'); let t = getDates().today; document.getElementById('repFromDate').value = t; document.getElementById('repToDate').value = t; renderReportsView(); } 
+            else { document.getElementById('loginView').classList.remove('hidden'); }
+        }
+
+        function logout() { openView('login'); }
+
+        // --- IMAGE COMPRESSION ---
+        function compressImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader(); reader.readAsDataURL(file);
+                reader.onload = (event) => {
+                    const img = new Image(); img.src = event.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas'); const MAX_WIDTH = 400; 
+                        const scaleSize = MAX_WIDTH / img.width; canvas.width = MAX_WIDTH; canvas.height = img.height * scaleSize;
+                        const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        resolve(canvas.toDataURL('image/jpeg', 0.6));
+                    }
+                }
+            });
+        }
+
+        // --- ORDER ENTRY LOGIC ---
+        function calculateBalance() {
+            let grandTotal = tempBoxes.reduce((sum, box) => sum + box.boxTotal, 0);
+            let adv = parseFloat(document.getElementById('advanceAmt').value) || 0;
+            let bal = grandTotal - adv; if(bal < 0) bal = 0; 
+            document.getElementById('calcTotal').innerText = `₹${grandTotal}`;
+            document.getElementById('calcAdv').innerText = `₹${adv}`;
+            let balEl = document.getElementById('calcBal'); balEl.innerText = `₹${bal}`;
+            balEl.className = bal > 0 ? "text-3xl font-black text-red-400 drop-shadow-md" : "text-3xl font-black text-emerald-400 drop-shadow-md";
+        }
+
+        function addSubItemToBox() {
+            const name = document.getElementById('subItemName').value; const qty = document.getElementById('subItemQty').value;
+            const rate = document.getElementById('subItemRate').value; const dept = document.getElementById('subItemDept').value;
+            const remark = document.getElementById('subItemRemark').value;
+
+            if(!name || !qty) return alert("Item Name aur Qty zaruri hai!");
+            currentBoxItems.push({ name, qty, rate, dept, remark });
+            document.getElementById('subItemName').value = ''; document.getElementById('subItemQty').value = '';
+            document.getElementById('subItemRate').value = ''; document.getElementById('subItemDept').value = ''; document.getElementById('subItemRemark').value = '';
+            renderCurrentBoxItems();
+        }
+
+        function renderCurrentBoxItems() {
+            const list = document.getElementById('currentBoxItemsList');
+            list.innerHTML = currentBoxItems.map((item, i) => `
+                <li class="bg-indigo-100 p-2 rounded text-xs flex justify-between items-center border border-indigo-200 shadow-sm">
+                    <div><b>${item.name}</b> (${item.qty}) ${item.rate ? `<span class="text-indigo-700 font-bold ml-1">₹${item.rate}</span>` : ''} ${item.dept ? `<span class="bg-indigo-300 text-indigo-900 px-1 rounded ml-1 font-bold">${item.dept}</span>` : ''}</div>
+                    <button onclick="currentBoxItems.splice(${i}, 1); renderCurrentBoxItems()" class="text-red-500 font-bold hover:text-red-700 text-sm">X</button>
+                </li>`).join('');
+        }
+
+        async function saveBoxToTemp() {
+            const boxName = document.getElementById('boxName').value; const boxQty = parseFloat(document.getElementById('boxQty').value);
+            const boxRate = parseFloat(document.getElementById('boxRate').value) || 0; const screen = document.getElementById('boxScreen').value;
+            const fileInput = document.getElementById('boxImage');
+
+            if(!boxName || !boxQty) return alert("Box Name aur Box Qty daalna zaruri hai!");
+            
+            let existingImageBase64 = document.getElementById('editBoxImageBase64').value;
+            let imageBase64 = existingImageBase64 || null;
+
+            if (fileInput.files && fileInput.files[0]) {
+                const btn = document.getElementById('saveBoxBtn'); btn.innerText = "Processing..."; btn.disabled = true;
+                imageBase64 = await compressImage(fileInput.files[0]); btn.innerText = "✅ Save This Complete Box"; btn.disabled = false;
+            }
+
+            tempBoxes.push({ id: Date.now().toString(), boxName, boxQty, boxRate, screen, image: imageBase64, boxTotal: boxQty * boxRate, items: [...currentBoxItems] });
+            
+            document.getElementById('boxName').value = ''; document.getElementById('boxQty').value = '';
+            document.getElementById('boxRate').value = ''; fileInput.value = ''; document.getElementById('editBoxImageBase64').value = '';
+            currentBoxItems = []; renderCurrentBoxItems(); renderTempBoxesList();
+        }
+
+        function editBox(index) {
+            const box = tempBoxes[index];
+            document.getElementById('boxName').value = box.boxName; document.getElementById('boxQty').value = box.boxQty;
+            document.getElementById('boxRate').value = box.boxRate; document.getElementById('boxScreen').value = box.screen;
+            document.getElementById('editBoxImageBase64').value = box.image || ''; 
+            currentBoxItems = [...box.items]; tempBoxes.splice(index, 1); 
+            renderCurrentBoxItems(); renderTempBoxesList();
+        }
+
+        function renderTempBoxesList() {
+            const list = document.getElementById('tempBoxesList');
+            if(tempBoxes.length === 0) { list.innerHTML = ''; calculateBalance(); return; }
+            list.innerHTML = tempBoxes.map((box, i) => {
+                let imgHtml = box.image ? `<img src="${box.image}" class="w-16 h-16 object-cover rounded border border-slate-300 shadow-sm mr-3">` : '';
+                let itemsListHtml = box.items.map(it => `<span class="bg-white border border-slate-200 px-2 py-0.5 rounded text-[10px] text-slate-600 shadow-sm whitespace-nowrap">${it.name} (${it.qty})</span>`).join(' ');
+                return `
+                <div class="bg-slate-50 p-4 rounded-xl flex flex-col md:flex-row justify-between items-start border border-slate-300 shadow-sm relative">
+                    <div class="absolute top-0 right-0 bg-indigo-500 text-white text-[10px] font-bold px-2 py-1 rounded-bl-lg rounded-tr-xl uppercase shadow-sm">📺 ${box.screen}</div>
+                    <div class="flex items-start w-full">
+                        ${imgHtml}
+                        <div class="w-full pr-12">
+                            <div class="font-black text-slate-800 text-lg mb-1">${box.boxQty}x ${box.boxName}</div>
+                            <div class="text-xs text-slate-500 font-bold mb-2">Rate: ₹${box.boxRate} | Box Total: ₹${box.boxTotal}</div>
+                            <div class="flex flex-wrap gap-1 mt-1">${itemsListHtml}</div>
+                        </div>
+                    </div>
+                    <div class="mt-2 md:mt-0 flex gap-2">
+                        <button onclick="editBox(${i})" class="text-blue-600 bg-blue-100 px-3 py-1 rounded text-xs font-bold hover:bg-blue-200">✏️ Edit</button>
+                        <button onclick="tempBoxes.splice(${i}, 1); renderTempBoxesList()" class="text-red-500 bg-red-100 px-3 py-1 rounded text-xs font-bold hover:bg-red-200">Delete</button>
+                    </div>
+                </div>`;
+            }).join('');
+            calculateBalance(); 
+        }
+
+        async function submitOrder() {
+            const orderNo = document.getElementById('orderNo').value.trim(); const name = document.getElementById('custName').value.trim();
+            const manualTotalBoxes = parseInt(document.getElementById('manualTotalBoxes').value);
+            const customDateInput = document.getElementById('orderDate').value; const customTimeInput = document.getElementById('orderTime').value;
+
+            if(!orderNo || !name) return alert("Enter Order No & Customer Name!");
+            if(isNaN(manualTotalBoxes)) return alert("Please enter 'TOTAL BOXES' manually!");
+
+            toggleLoader(true, "Saving order securely...");
+            const grandTotal = tempBoxes.reduce((sum, box) => sum + box.boxTotal, 0);
+            const advanceAmt = parseFloat(document.getElementById('advanceAmt').value) || 0;
+            const balanceAmt = grandTotal - advanceAmt > 0 ? grandTotal - advanceAmt : 0;
+            
+            const { today } = getDates(); let finalDate = customDateInput ? customDateInput : today;
+            let displayDate = new Date().toLocaleDateString('en-GB');
+            if(customDateInput) { const [y, m, d] = customDateInput.split('-'); displayDate = `${d}/${m}/${y}`; }
+            let finalTime = new Date().toLocaleTimeString('en-US', {hour: '2-digit', minute:'2-digit', hour12: true});
+            if(customTimeInput) { let [h, m] = customTimeInput.split(':'); let ampm = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; finalTime = `${h}:${m} ${ampm}`; }
+
+            try {
+                let docId = isEditMode ? document.getElementById('editDocId').value : Date.now().toString();
+                const orderData = {
+                    docId: docId, orderNo: orderNo, timestamp: isEditMode ? orders.find(o=>o.docId===docId).timestamp : Date.now(),
+                    date: isEditMode ? orders.find(o=>o.docId===docId).date : finalDate, displayDate: isEditMode ? orders.find(o=>o.docId===docId).displayDate : displayDate,
+                    time: isEditMode ? orders.find(o=>o.docId===docId).time : finalTime, customer: name, payStatus: document.getElementById('paymentStatus').value,
+                    payMode: document.getElementById('paymentMode').value, advanceAmt: advanceAmt, balanceAmt: balanceAmt,
+                    remark: document.getElementById('orderRemark').value, globalStatus: isEditMode ? orders.find(o=>o.docId===docId).globalStatus : 'Pending', 
+                    boxes: [...tempBoxes], grandTotal: grandTotal, totalBoxes: manualTotalBoxes
+                };
+                await db.collection("orders").doc(docId).set(orderData); resetForm();
+            } catch(e) { console.error(e); alert("Cloud Save Error!"); }
+            toggleLoader(false);
+        }
+
+        function resetForm() {
+            document.getElementById('editDocId').value = ''; document.getElementById('orderNo').value = '';
+            document.getElementById('custName').value = ''; document.getElementById('orderRemark').value = ''; 
+            document.getElementById('manualTotalBoxes').value = ''; document.getElementById('orderDate').value = ''; document.getElementById('orderTime').value = '';
+            document.getElementById('paymentStatus').value = 'Advance'; document.getElementById('advanceAmt').value = '';
+            document.getElementById('boxName').value = ''; document.getElementById('boxQty').value = '';
+            document.getElementById('boxRate').value = ''; document.getElementById('boxImage').value = ''; document.getElementById('editBoxImageBase64').value = '';
+            currentBoxItems = []; renderCurrentBoxItems(); tempBoxes = []; isEditMode = false; renderTempBoxesList();
+            document.getElementById('formTitle').innerHTML = `📝 New Order Entry`; document.getElementById('submitBtn').innerHTML = '💾 Save Full Order';
+        }
+
+        function editOrder(docId) {
+            const order = orders.find(o => o.docId === docId); if(!order) return;
+            document.getElementById('editDocId').value = order.docId; document.getElementById('orderNo').value = order.orderNo; 
+            document.getElementById('custName').value = order.customer; document.getElementById('manualTotalBoxes').value = order.totalBoxes || ''; 
+            document.getElementById('paymentStatus').value = order.payStatus; document.getElementById('paymentMode').value = order.payMode;
+            document.getElementById('advanceAmt').value = order.advanceAmt || 0; document.getElementById('orderRemark').value = order.remark || '';
+            document.getElementById('orderDate').value = order.date; 
+            tempBoxes = order.boxes ? [...order.boxes] : []; isEditMode = true; renderTempBoxesList();
+            document.getElementById('formTitle').innerHTML = `✏️ Editing Order No: ${order.orderNo}`; document.getElementById('submitBtn').innerHTML = '🔄 Update Cloud Order';
+            window.scrollTo(0, 0);
+        }
+
+        // --- DELETION & EXPORT ---
+        async function deleteOrder(docId) {
+            let pass = prompt("Enter Master Password to Delete:");
+            if(pass !== MASTER_PASS) return alert("❌ Incorrect Password!");
+            if(confirm("⚠️ WARNING: Are you sure you want to PERMANENTLY delete this order?")) { 
+                toggleLoader(true, "Deleting..."); await db.collection("orders").doc(docId).delete(); toggleLoader(false); 
+            }
+        }
+
+        async function deleteAllOrders() {
+            let pass = prompt("🚨 EXTREME DANGER: Enter Master Password to DELETE ALL DATA:");
+            if(pass !== MASTER_PASS) return alert("❌ Incorrect Password!");
+            if(confirm("⚠️ ARE YOU 100% SURE? This will permanently wipe ALL ORDERS from the database. This action CANNOT BE UNDONE!")) {
+                toggleLoader(true, "Deleting All Data...");
+                try {
+                    for (let o of orders) {
+                        await db.collection("orders").doc(o.docId).delete();
+                    }
+                    alert("✅ All orders deleted successfully!");
+                } catch(e) {
+                    console.error("Delete All Error:", e);
+                    alert("❌ Error deleting data.");
+                }
+                toggleLoader(false);
+            }
+        }
+
+        function secureExport() {
+            let pass = prompt("Enter Master Password to Export Data:");
+            if(pass !== MASTER_PASS) return alert("❌ Incorrect Password!");
+            if(orders.length === 0) return alert("No data to export!");
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(orders));
+            const dlAnchorElem = document.createElement('a');
+            dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", `RKSweets_Backup_${new Date().toISOString().slice(0,10)}.json`);
+            dlAnchorElem.click(); dlAnchorElem.remove();
+        }
+
+        function triggerImport() {
+            let pass = prompt("Enter Master Password to Import Data:");
+            if(pass !== MASTER_PASS) return alert("❌ Incorrect Password!");
+            document.getElementById('importFile').click();
+        }
+
+        async function importData(event) {
+            const file = event.target.files[0]; if (!file) return;
+            toggleLoader(true, "Importing Data securely..."); const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const importedOrders = JSON.parse(e.target.result); let count = 0;
+                    for (const o of importedOrders) { if(o.docId && o.customer) { await db.collection("orders").doc(o.docId).set(o); count++; } }
+                    alert(`✅ ${count} Orders Imported Successfully!`);
+                } catch(err) { alert("❌ Invalid JSON file."); }
+                toggleLoader(false); event.target.value = '';
+            }; reader.readAsText(file);
+        }
+
+        async function updateStatus(docId, newStatus) {
+            toggleLoader(true, "Updating..."); await db.collection("orders").doc(docId).update({ globalStatus: newStatus }); toggleLoader(false);
+        }
+
+        // --- KOT PRINT ---
+        function printKot(docId) {
+            const order = orders.find(o => o.docId === docId); if(!order) return;
+            let boxesArray = order.boxes || [];
+            let itemStr = boxesArray.map(b => {
+                let s = `${b.boxQty}x ${b.boxName} (@₹${b.boxRate}) = ₹${b.boxTotal}\n`;
+                (b.items||[]).forEach(it => { s += `   - ${it.name} (${it.qty}) ${it.rate ? '₹'+it.rate : ''}\n`; }); return s;
+            }).join('\n');
+            const printContent = `========================================\n           R.K. SWEETS\n     BAHALGARH ROAD, SONIPAT\n           Ph: 7046931111\n========================================\nOrder No : #${order.orderNo}\nDate     : ${order.displayDate} ${order.time}\nCustomer : ${order.customer}\n========================================\nBoxes & Items:\n${itemStr}\n----------------------------------------\nTotal Boxes : ${order.totalBoxes}\nGrand Total : ₹${order.grandTotal}\nAdvance     : ₹${order.advanceAmt} (${order.payMode})\nBalance Due : ₹${order.balanceAmt}\nStatus      : ${order.payStatus}\n========================================\n${order.remark ? `Note: ${order.remark}` : ''}\nTHANK YOU FOR YOUR ORDER!\n========================================`;
+            document.getElementById('printSection').innerHTML = `<pre style="font-family: monospace; white-space: pre-wrap; font-size: 14px;">${printContent}</pre>`;
+            window.print();
+        }
+
+        // --- PRINT REPORTS & PRODUCTION ---
+        function printReportsPage() {
+            let tBody = document.getElementById('reportsTableBody').innerHTML;
+            let fromD = document.getElementById('repFromDate').value;
+            let toD = document.getElementById('repToDate').value;
+            let totals = `Orders: ${document.getElementById('repTotalOrders').innerText} | Sales: ${document.getElementById('repTotalSales').innerText} | Adv: ${document.getElementById('repTotalAdv').innerText} | Bal: ${document.getElementById('repTotalBal').innerText}`;
+            
+            let html = `
+                <div style="text-align:center; margin-bottom: 20px;">
+                    <h2>R.K. SWEETS - ACCOUNTS REPORT</h2>
+                    <p>Date Range: ${fromD || 'All'} to ${toD || 'All'}</p>
+                    <h3><b>${totals}</b></h3>
+                </div>
+                <table class="print-table">
+                    <thead><tr><th>Target Date</th><th>Bill No</th><th>Customer</th><th>Order Details</th><th>Total Boxes</th><th>Total Bill</th><th>Received</th><th>Balance</th><th>Status</th></tr></thead>
+                    <tbody>${tBody}</tbody>
+                </table>
+            `;
+            document.getElementById('printSection').innerHTML = html;
+            window.print();
+        }
+
+        function printProductionPage() {
+            let tBody = document.getElementById('productionTableBody').innerHTML;
+            let html = `
+                <div style="text-align:center; margin-bottom: 20px;">
+                    <h2>R.K. SWEETS - PRODUCTION LIST</h2>
+                    <p>Generated on: ${new Date().toLocaleString()}</p>
+                </div>
+                <table class="print-table">
+                    <thead><tr><th>Target Date & Bill</th><th>Customer</th><th>Production Details</th><th>Total Boxes</th><th>Remarks</th></tr></thead>
+                    <tbody>${tBody}</tbody>
+                </table>
+            `;
+            document.getElementById('printSection').innerHTML = html;
+            window.print();
+        }
+
+        // --- ADMIN DASHBOARD ---
+        function renderAdminOrders() {
+            const tbody = document.getElementById('adminOrderTable');
+            tbody.innerHTML = orders.map(order => {
+                let boxesArray = order.boxes || [];
+                let boxHtml = boxesArray.map(b => {
+                    let itemsSpan = (b.items || []).map(it => `${it.name}(${it.qty})`).join(', ');
+                    return `<div class="bg-slate-50 p-2 rounded border border-slate-200 mb-1 text-xs"><b>${b.boxQty}x ${b.boxName}</b> <span class="bg-indigo-100 text-indigo-800 px-1 rounded ml-1">📺 ${b.screen}</span><div class="text-slate-500 mt-1 italic">Items: ${itemsSpan || 'None'}</div></div>`;
+                }).join('');
+                if(boxesArray.length === 0 && order.items && order.items.length > 0) { boxHtml = `<div class="text-xs text-orange-500 font-bold border border-orange-200 bg-orange-50 p-2 rounded">Old Format. Edit to update.</div>`; }
+                let statusBadge = order.globalStatus === 'Packed' ? "bg-yellow-100 text-yellow-700" : (order.globalStatus === 'Dispatched' ? "bg-green-100 text-green-700" : "bg-red-50 text-red-600");
+                let balAmt = order.balanceAmt || 0;
+                let balanceHtml = balAmt > 0 ? `<div class="text-[11px] font-black text-red-600 mt-1">Bal: ₹${balAmt}</div>` : `<div class="text-[11px] font-black text-green-600 mt-1">Fully Paid</div>`;
+
+                return `<tr class="hover:bg-slate-50 transition duration-150 border-b border-slate-100">
+                    <td class="p-4 align-top"><div class="font-black text-indigo-700 text-lg">#${order.orderNo || 'OLD'}</div><div class="text-[11px] text-slate-700 font-bold mt-1 bg-indigo-50 px-2 py-1 rounded inline-block">🎯 Target: ${order.displayDate} ${order.time}</div></td>
+                    <td class="p-4 align-top"><div class="font-bold text-slate-800 text-base">${order.customer}</div>${order.remark ? `<div class="text-[11px] text-orange-800 bg-orange-100 px-2 py-1 rounded mt-2 inline-block">📢 Note: ${order.remark}</div>` : ''}</td>
+                    <td class="p-4 align-top"><div class="mb-2 bg-rose-600 text-white text-xs font-bold px-2 py-1 rounded w-max shadow-sm">📦 MANUAL TOTAL: ${order.totalBoxes || 0}</div><div class="min-w-[250px]">${boxHtml}</div></td>
+                    <td class="p-4 align-top text-right"><div class="font-black text-slate-800 text-lg">₹${order.grandTotal}</div><div class="text-[10px] text-slate-500 font-bold uppercase mt-1">${order.payStatus}</div>${balanceHtml}</td>
+                    <td class="p-4 align-top"><select onchange="updateStatus('${order.docId}', this.value)" class="border p-1.5 rounded-lg font-bold text-xs shadow-sm cursor-pointer outline-none ${statusBadge} mb-2 w-full"><option value="Pending" ${order.globalStatus === 'Pending' ? 'selected' : ''}>Pending</option><option value="Packed" ${order.globalStatus === 'Packed' ? 'selected' : ''}>Packed</option><option value="Dispatched" ${order.globalStatus === 'Dispatched' ? 'selected' : ''}>Dispatched 🚚</option></select>
+                        <div class="flex gap-1 mb-1"><button onclick="editOrder('${order.docId}')" class="w-full bg-blue-100 text-blue-700 p-1.5 rounded hover:bg-blue-200 font-bold">✏️ Edit</button><button onclick="deleteOrder('${order.docId}')" class="w-full bg-red-100 text-red-700 p-1.5 rounded hover:bg-red-200 font-bold">🗑️ Del</button></div>
+                        <button onclick="printKot('${order.docId}')" class="w-full bg-slate-800 text-white text-xs font-bold py-1.5 rounded hover:bg-slate-700">🖨️ Print KOT</button>
+                    </td></tr>`;
+            }).join('');
+        }
+
+        // --- REPORTS & ACCOUNTS VIEW ---
+        function renderReportsView() {
+            const fromDate = document.getElementById('repFromDate').value; const toDate = document.getElementById('repToDate').value;
+            const search = document.getElementById('repSearch').value.toLowerCase(); const status = document.getElementById('repStatus').value;
+            const tbody = document.getElementById('reportsTableBody');
+
+            const filteredOrders = orders.filter(o => {
+                if(fromDate && o.date < fromDate) return false;
+                if(toDate && o.date > toDate) return false;
+                if(status !== 'All' && o.globalStatus !== status) return false;
+                if(search && !o.customer.toLowerCase().includes(search) && !(o.orderNo||'').toLowerCase().includes(search)) return false;
+                return true;
+            });
+
+            let tOrders = filteredOrders.length;
+            let tSales = filteredOrders.reduce((sum, o) => sum + (o.grandTotal || 0), 0);
+            let tAdv = filteredOrders.reduce((sum, o) => sum + (o.advanceAmt || 0), 0);
+            let tBal = filteredOrders.reduce((sum, o) => sum + (o.balanceAmt || 0), 0);
+
+            document.getElementById('repTotalOrders').innerText = tOrders; document.getElementById('repTotalSales').innerText = `₹${tSales}`;
+            document.getElementById('repTotalAdv').innerText = `₹${tAdv}`; document.getElementById('repTotalBal').innerText = `₹${tBal}`;
+
+            if(filteredOrders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="text-center p-8 text-slate-500 font-bold text-lg">No records found.</td></tr>`; return;
+            }
+
+            tbody.innerHTML = filteredOrders.map(o => {
+                let statusBadge = o.globalStatus === 'Dispatched' ? 'text-green-600 font-bold' : (o.globalStatus === 'Packed' ? 'text-yellow-600 font-bold' : 'text-red-500 font-bold');
+                
+                let detailHtml = (o.boxes || []).map(b => {
+                    let itemsSpan = (b.items || []).map(it => `${it.name}(${it.qty})`).join(', ');
+                    return `<div style="margin-bottom:4px;"><b>${b.boxQty}x ${b.boxName}</b> <br><span style="font-size:10px; color:#64748b;">[Items: ${itemsSpan || 'None'}]</span></div>`;
+                }).join('');
+
+                return `
+                <tr class="hover:bg-slate-50 border-b border-slate-200">
+                    <td class="p-3 align-top">${o.displayDate}</td>
+                    <td class="p-3 align-top font-bold">#${o.orderNo || 'N/A'}</td>
+                    <td class="p-3 align-top">${o.customer}</td>
+                    <td class="p-3 align-top leading-tight text-sm">${detailHtml}</td>
+                    <td class="p-3 align-top text-center font-bold">${o.totalBoxes || 0}</td>
+                    <td class="p-3 align-top text-right font-black">₹${o.grandTotal || 0}</td>
+                    <td class="p-3 align-top text-right text-green-600 font-bold">₹${o.advanceAmt || 0}</td>
+                    <td class="p-3 align-top text-right text-red-500 font-bold">₹${o.balanceAmt || 0}</td>
+                    <td class="p-3 align-top ${statusBadge}">${o.globalStatus}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        // --- PRODUCTION DASHBOARD ---
+        function renderProductionView() {
+            const tbody = document.getElementById('productionTableBody');
+            const search = document.getElementById('prodSearch').value.toLowerCase();
+            const dateFilter = document.getElementById('prodDateFilter').value;
+
+            const relevantOrders = orders.filter(o => {
+                if(o.globalStatus === 'Dispatched') return false; 
+                if(dateFilter && o.date !== dateFilter) return false; 
+                if(search && !(o.orderNo||'').toLowerCase().includes(search) && !o.customer.toLowerCase().includes(search)) return false;
+                return true;
+            });
+
+            if(relevantOrders.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="text-center p-8 text-slate-500 font-bold text-lg">No production orders found.</td></tr>`; return;
+            }
+
+            relevantOrders.sort((a, b) => a.date.localeCompare(b.date));
+
+            tbody.innerHTML = relevantOrders.map(order => {
+                let boxDetailsHtml = (order.boxes || []).map(b => {
+                    let imgHtml = b.image ? `<img src="${b.image}" style="width:40px; height:40px; object-fit:cover; border-radius:4px; margin-right:8px; border:1px solid #ccc;">` : '';
+                    let itemsListHtml = (b.items || []).map(it => `<span style="background:#f1f5f9; border:1px solid #e2e8f0; padding:2px 6px; border-radius:4px; font-size:11px; margin-right:4px; display:inline-block;">${it.name} (${it.qty}) ${it.dept ? `[${it.dept}]` : ''}</span>`).join('');
+                    return `<div style="display:flex; align-items:start; margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed #e2e8f0;"><div class="no-print">${imgHtml}</div><div style="flex:1;"><div style="font-weight:bold; font-size:13px; margin-bottom:4px;">${b.boxQty}x ${b.boxName}</div><div>${itemsListHtml || '<span style="font-size:10px; color:#94a3b8;">No items specified</span>'}</div></div></div>`;
+                }).join('');
+
+                return `
+                <tr class="hover:bg-indigo-50 transition duration-150 border-b border-slate-200">
+                    <td class="p-4 align-top"><div class="font-bold text-slate-700">${order.displayDate}</div><div class="text-[11px] text-slate-500">${order.time}</div><div class="font-black text-indigo-700 text-lg mt-2">#${order.orderNo || 'OLD'}</div></td>
+                    <td class="p-4 align-top"><div class="font-bold text-slate-800 text-base">${order.customer}</div></td>
+                    <td class="p-4 align-top bg-white">${boxDetailsHtml}</td>
+                    <td class="p-4 align-top text-center"><div class="bg-indigo-600 text-white font-black text-xl px-3 py-1 rounded inline-block shadow-md" style="-webkit-print-color-adjust: exact;">${order.totalBoxes || 0}</div></td>
+                    <td class="p-4 align-top text-xs">${order.remark ? `<div class="text-red-600 font-bold bg-red-50 p-2 rounded border border-red-100">⚠️ ${order.remark}</div>` : '<span class="text-slate-400">—</span>'}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        // --- LED DISPLAY ---
+        function renderLedDisplay() {
+            const grid = document.getElementById('ledGrid');
+            const searchName = document.getElementById('ledSearch').value.toLowerCase();
+            const searchDate = document.getElementById('ledDate').value; 
+            const { today, tomorrow } = getDates();
+
+            const relevantOrders = orders.filter(o => {
+                if(o.globalStatus === 'Dispatched') return false;
+                let boxesArray = o.boxes || [];
+                const hasMatchingScreen = boxesArray.some(b => b.screen === currentLedCategory);
+                if(!hasMatchingScreen) return false;
+                if(!o.customer.toLowerCase().includes(searchName) && !(o.orderNo||'').toLowerCase().includes(searchName)) return false;
+                if(searchDate) { if(o.date !== searchDate) return false; } else { if(o.date !== today && o.date !== tomorrow) return false; }
+                return true;
+            });
+
+            if(relevantOrders.length === 0) { 
+                grid.innerHTML = `<div class="col-span-full flex flex-col items-center justify-center mt-32"><div class="text-6xl mb-4">✨</div><div class="text-slate-500 text-3xl font-bold tracking-widest uppercase">No Active Orders</div></div>`; return; 
+            }
+
+            relevantOrders.sort((a, b) => a.date.localeCompare(b.date));
+
+            grid.innerHTML = relevantOrders.map(order => {
+                let boxesArray = order.boxes || [];
+                const relevantBoxes = boxesArray.filter(b => b.screen === currentLedCategory);
+                let boxDisplayHtml = relevantBoxes.map(b => {
+                    let imgHtml = b.image ? `<img src="${b.image}" class="w-24 h-24 object-cover rounded-lg border border-slate-500 shadow-md">` : '';
+                    let itemsHtml = (b.items||[]).map(it => `<div class="bg-slate-700/50 p-2 rounded mb-1 flex justify-between text-sm text-amber-100"><span>◽ ${it.name}</span><span class="font-bold">${it.qty}</span></div>`).join('');
+                    return `<div class="bg-slate-800/80 p-4 rounded-xl border border-slate-600 mb-4 shadow-inner"><div class="flex gap-4 mb-3">${imgHtml}<div class="flex-1"><div class="text-3xl font-black text-amber-400 drop-shadow mb-1">${b.boxQty} <span class="text-lg text-slate-300 font-normal">Boxes</span></div><div class="text-xl text-white font-bold tracking-wide">${b.boxName}</div></div></div><div class="mt-2 border-t border-slate-600 pt-2">${itemsHtml}</div></div>`
+                }).join('');
+                
+                let isPacked = order.globalStatus === 'Packed'; let isTomorrow = order.date === tomorrow;
+                return `
+                <div class="led-card p-6 rounded-3xl flex flex-col justify-between ${isPacked ? 'border-amber-500 border-2 shadow-[0_0_20px_rgba(245,158,11,0.3)]' : 'border-slate-700'} relative transition-all duration-300">
+                    ${isTomorrow ? `<div class="absolute -top-5 -right-5 bg-blue-600 text-white font-black px-5 py-2 rounded-xl text-lg blink shadow-2xl border-2 border-blue-300 z-10 tracking-widest">📅 TOMORROW</div>` : ''}
+                    <div>
+                        <div class="flex justify-between items-start mb-4">
+                            <div><h3 class="text-2xl font-black text-indigo-300 bg-indigo-900/50 px-3 py-1 rounded-lg inline-block shadow-inner border border-indigo-700/50">#${order.orderNo || 'OLD'}</h3><p class="text-3xl text-white font-extrabold mt-3 uppercase tracking-wider drop-shadow-md">${order.customer}</p></div>
+                            <div class="text-right flex flex-col items-end gap-2"><span class="bg-slate-900 text-emerald-400 font-bold text-sm px-3 py-1 rounded-lg border border-slate-700 shadow-inner">🎯 ${order.displayDate} ${order.time}</span><div class="bg-rose-600 text-white font-black px-3 py-1 rounded-lg text-sm uppercase shadow-md border border-rose-400">📦 Total Box: ${order.totalBoxes || 0}</div></div>
+                        </div>
+                        ${order.remark ? `<div class="bg-orange-900/50 border border-orange-500/50 text-orange-200 p-3 rounded-xl mb-4 text-sm font-bold shadow-sm leading-tight">📢 Gen Note: ${order.remark}</div>` : ''}
+                        <div class="mt-2 border-t border-slate-700/50 pt-4">${boxDisplayHtml}</div>
+                    </div>
+                    <div class="mt-5 pt-5 border-t border-slate-700/50">
+                        <div class="grid grid-cols-2 gap-4">
+                            ${!isPacked ? `<button onclick="updateStatus('${order.docId}', 'Packed')" class="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-900 font-black py-4 rounded-xl shadow-[0_4px_15px_rgba(245,158,11,0.4)] transition transform hover:scale-105 uppercase tracking-widest text-lg">Mark Packed</button>` : `<button disabled class="bg-slate-800 text-slate-500 font-black py-4 rounded-xl cursor-not-allowed border border-slate-700 uppercase tracking-widest text-lg flex justify-center items-center gap-2">Packed <span class="text-2xl">✅</span></button>`}
+                            <button onclick="updateStatus('${order.docId}', 'Dispatched')" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black py-4 rounded-xl shadow-[0_4px_15px_rgba(16,185,129,0.4)] transition transform hover:scale-105 uppercase tracking-widest text-lg">Dispatch 🚚</button>
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
